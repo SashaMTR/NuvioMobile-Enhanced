@@ -137,6 +137,25 @@ internal fun PlaybackVideoSettings(
                         isTablet = isTablet,
                         onCheckedChange = PlayerSettingsRepository::setAndroidAnimeLineSharpenEnabled,
                     )
+                    val motionEnabled = decoderEnabled
+                    SettingsGroupDivider(isTablet = isTablet)
+                    SettingsSwitchRow(
+                        title = stringResource(Res.string.player_anime_motion_title),
+                        description = stringResource(Res.string.player_anime_motion_desc),
+                        checked = settings.iosInterpolationEnabled,
+                        enabled = motionEnabled,
+                        isTablet = isTablet,
+                        onCheckedChange = PlayerSettingsRepository::setIosInterpolationEnabled,
+                    )
+                    SettingsGroupDivider(isTablet = isTablet)
+                    SettingsSwitchRow(
+                        title = stringResource(Res.string.player_anime_scope_all_media),
+                        description = stringResource(Res.string.player_anime_motion_scope_all_media_desc),
+                        checked = settings.iosInterpolationAllMedia,
+                        enabled = motionEnabled && settings.iosInterpolationEnabled,
+                        isTablet = isTablet,
+                        onCheckedChange = PlayerSettingsRepository::setIosInterpolationAllMedia,
+                    )
                 }
             }
         } else {
