@@ -766,7 +766,7 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
                 { showUserRatingSheet = true }
             } else null,
             userRating = userRating,
-            onVideoSettingsClick = if (isIos || isAnimePlayback) {
+            onVideoSettingsClick = if (isIos || isAnimePlayback || !isLiveTvPlayback) {
                 {
                     showVideoSettingsModal = true
                     controlsVisible = true

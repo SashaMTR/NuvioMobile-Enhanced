@@ -33,6 +33,10 @@ import nuvio.composeapp.generated.resources.player_anime_sharpen_mode_desc
 import nuvio.composeapp.generated.resources.player_anime_sharpen_mode_title
 import nuvio.composeapp.generated.resources.action_close
 import nuvio.composeapp.generated.resources.player_anime4k_badge_sharpen
+import nuvio.composeapp.generated.resources.player_anime_motion_desc
+import nuvio.composeapp.generated.resources.player_anime_motion_scope_all_media_desc
+import nuvio.composeapp.generated.resources.player_anime_motion_title
+import nuvio.composeapp.generated.resources.player_anime_scope_all_media
 import nuvio.composeapp.generated.resources.player_anime4k_badge_upscale
 import nuvio.composeapp.generated.resources.player_anime4k_status_active
 import nuvio.composeapp.generated.resources.player_anime4k_status_inactive
@@ -140,6 +144,18 @@ internal fun AnimeEnhancementPanel(
                     description = stringResource(Res.string.settings_playback_anime_line_sharpen_description),
                     checked = settings.androidAnimeLineSharpenEnabled,
                     onCheckedChange = PlayerSettingsRepository::setAndroidAnimeLineSharpenEnabled,
+                )
+                AnimeEnhancementToggleRow(
+                    title = stringResource(Res.string.player_anime_motion_title),
+                    description = stringResource(Res.string.player_anime_motion_desc),
+                    checked = settings.iosInterpolationEnabled,
+                    onCheckedChange = PlayerSettingsRepository::setIosInterpolationEnabled,
+                )
+                AnimeEnhancementToggleRow(
+                    title = stringResource(Res.string.player_anime_scope_all_media),
+                    description = stringResource(Res.string.player_anime_motion_scope_all_media_desc),
+                    checked = settings.iosInterpolationAllMedia,
+                    onCheckedChange = PlayerSettingsRepository::setIosInterpolationAllMedia,
                 )
                 if (settings.androidAnimeLineSharpenEnabled) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

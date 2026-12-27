@@ -178,6 +178,7 @@ actual fun PlatformPlayerSurface(
         PlayerSettingsRepository.ensureLoaded()
         PlayerSettingsRepository.uiState.value
     }
+    val liveMotionSettings by rememberAnimeToggles()
     val playerSourceKey = listOf(
         sourceUrl,
         sourceAudioUrl.orEmpty(),
@@ -222,7 +223,12 @@ actual fun PlatformPlayerSurface(
     val requestedEngine = if (clearKeysNeedExoPlayer) {
         AndroidPlaybackEngine.ExoPlayer
     } else {
-        playbackEngine ?: playerSettings.androidPlaybackEngine
+        playbackEngine ?: resolveRequestedPlaybackEngine(
+            playbackEngineSetting = playerSettings.androidPlaybackEngine,
+            motionSmoothingEnabled = liveMotionSettings.iosInterpolationEnabled,
+            animeContent = animeContent,
+            iosInterpolationAllMedia = liveMotionSettings.iosInterpolationAllMedia,
+        )
     }
     val activeEngine by remember(playerSourceKey, requestedEngine) {
         mutableStateOf(requestedEngine.initialAndroidEngine())
@@ -314,6 +320,21 @@ private fun AndroidPlaybackEngine.initialAndroidEngine(): ResolvedAndroidPlaybac
         AndroidPlaybackEngine.ExoPlayer -> ResolvedAndroidPlaybackEngine.ExoPlayer
         AndroidPlaybackEngine.Libmpv -> ResolvedAndroidPlaybackEngine.Libmpv
     }
+
+internal fun resolveRequestedPlaybackEngine(
+    playbackEngineSetting: AndroidPlaybackEngine,
+    motionSmoothingEnabled: Boolean,
+    animeContent: Boolean,
+    iosInterpolationAllMedia: Boolean,
+): AndroidPlaybackEngine {
+    if (playbackEngineSetting != AndroidPlaybackEngine.Auto) return playbackEngineSetting
+
+    if (motionSmoothingEnabled && (iosInterpolationAllMedia || animeContent)) {
+        return AndroidPlaybackEngine.Libmpv
+    }
+
+    return AndroidPlaybackEngine.ExoPlayer
+}
 
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
@@ -2425,6 +2446,18 @@ private fun LibmpvPlayerSurface(
         )
     }
 
+    // Motion smoothing only has frames to interpolate when libmpv renders faster than the
+    // source: push the display to its highest refresh rate while it is active.
+    LaunchedEffect(playerViewRef, liveAnimeSettings.iosInterpolationEnabled, liveAnimeSettings.iosInterpolationAllMedia, animeContent) {
+        val activity = context.findActivity() ?: return@LaunchedEffect
+        val enabled = liveAnimeSettings.iosInterpolationEnabled &&
+            (liveAnimeSettings.iosInterpolationAllMedia || animeContent)
+        if (enabled) activity.applyMotionSmoothingRefreshRate() else activity.clearMotionSmoothingRefreshRate()
+    }
+    DisposableEffect(Unit) {
+        onDispose { context.findActivity()?.clearMotionSmoothingRefreshRate() }
+    }
+
     LaunchedEffect(playerViewRef, playWhenReady) {
         val view = playerViewRef ?: return@LaunchedEffect
         view.setPaused(!latestPlayWhenReady.value)
@@ -2638,6 +2671,28 @@ private tailrec fun Context.findActivity(): Activity? =
         is ContextWrapper -> baseContext.findActivity()
         else -> null
     }
+
+private fun Activity.applyMotionSmoothingRefreshRate() {
+    val display = windowManager.defaultDisplay
+    val current = display.mode
+    val target = display.supportedModes.maxByOrNull { it.refreshRate }
+        ?: return
+    if (current.modeId == target.modeId || current.refreshRate >= target.refreshRate - 0.5f) return
+    runCatching {
+        window.attributes = window.attributes.apply {
+            preferredDisplayModeId = target.modeId
+        }
+        Log.i(PLAYER_DIAGNOSTIC_TAG, "motion_smoothing_refresh_rate current=" + current.refreshRate + " target=" + target.refreshRate + " modeId=" + target.modeId)
+    }.onFailure { Log.w(PLAYER_DIAGNOSTIC_TAG, "motion_smoothing_refresh_rate_failed", it) }
+}
+
+private fun Activity.clearMotionSmoothingRefreshRate() {
+    val attrs = window.attributes
+    if (attrs.preferredDisplayModeId == 0) return
+    runCatching {
+        window.attributes = attrs.apply { preferredDisplayModeId = 0 }
+    }.onFailure { Log.w(PLAYER_DIAGNOSTIC_TAG, "motion_smoothing_refresh_rate_clear_failed", it) }
+}
 
 private class NuvioLibmpvView(
     context: Context,
